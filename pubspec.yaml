@@ -1,0 +1,26 @@
+name: mp3_player
+description: MP3 Playlist Player - nghe nhạc theo thư mục, nhớ vị trí phát.
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  just_audio: ^0.10.0
+  audio_session: ^0.2.0
+  shared_preferences: ^2.5.0
+  file_picker: ^12.0.0
+  path: ^1.9.0
+  permission_handler: ^12.0.0
+  device_info_plus: ^12.0.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
