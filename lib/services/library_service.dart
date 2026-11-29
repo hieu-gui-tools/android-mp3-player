@@ -5,41 +5,52 @@ import 'package:path/path.dart' as p;
 import '../models/playlist.dart';
 
 class LibraryService {
-  /// Quét 1 cấp: mỗi thư mục con trực tiếp của [rootPath] = 1 playlist.
+  /// Quét đệ quy mọi cấp: mỗi thư mục có chứa file .mp3 = 1 playlist.
+  /// Tên playlist = đường dẫn tương đối so với thư mục gốc
+  /// (ví dụ "Pimsleur/Level 1"), nên không bị trùng tên.
   Future<List<Playlist>> scanRoot(String rootPath) async {
     final root = Directory(rootPath);
     if (!await root.exists()) return [];
 
     final playlists = <Playlist>[];
+    await _scanDir(root, rootPath, playlists);
 
-    await for (final entity in root.list(followLinks: false)) {
-      if (entity is! Directory) continue;
+    playlists.sort((a, b) => _naturalCompare(a.name, b.name));
+    return playlists;
+  }
 
-      final tracks = <String>[];
-      try {
-        await for (final f in entity.list(followLinks: false)) {
-          if (f is File && p.extension(f.path).toLowerCase() == '.mp3') {
-            tracks.add(f.path);
-          }
+  Future<void> _scanDir(
+    Directory dir,
+    String rootPath,
+    List<Playlist> out,
+  ) async {
+    final tracks = <String>[];
+    final subDirs = <Directory>[];
+
+    try {
+      await for (final e in dir.list(followLinks: false)) {
+        if (e is File && p.extension(e.path).toLowerCase() == '.mp3') {
+          tracks.add(e.path);
+        } else if (e is Directory && !p.basename(e.path).startsWith('.')) {
+          subDirs.add(e);
         }
-      } catch (_) {
-        continue; // thư mục không đọc được -> bỏ qua
       }
-
-      if (tracks.isEmpty) continue;
-
-      tracks.sort((a, b) => _naturalCompare(p.basename(a), p.basename(b)));
-      playlists.add(Playlist(
-        name: p.basename(entity.path),
-        folderPath: entity.path,
-        tracks: tracks,
-      ));
+    } catch (_) {
+      return; // thư mục không đọc được -> bỏ qua
     }
 
-    playlists.sort(
-      (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
-    );
-    return playlists;
+    if (tracks.isNotEmpty) {
+      tracks.sort((a, b) => _naturalCompare(p.basename(a), p.basename(b)));
+      final rel = p.relative(dir.path, from: rootPath);
+      final name = rel == '.'
+          ? p.basename(rootPath)
+          : rel.replaceAll(r'\', '/');
+      out.add(Playlist(name: name, folderPath: dir.path, tracks: tracks));
+    }
+
+    for (final d in subDirs) {
+      await _scanDir(d, rootPath, out);
+    }
   }
 
   /// So sánh tự nhiên: "2.mp3" đứng trước "10.mp3".
